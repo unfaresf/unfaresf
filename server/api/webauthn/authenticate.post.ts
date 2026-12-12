@@ -18,7 +18,7 @@ export default defineWebAuthnAuthenticateEventHandler({
       .returning({ challenge: challenges.challenge }))[0];
 
     if (!challenge) {
-      throw createError({ statusCode: 400, message: 'Challenge expired' });
+      throw createError({ status: 400, message: 'Challenge expired' });
     }
 
     return challenge.challenge;
@@ -32,7 +32,7 @@ export default defineWebAuthnAuthenticateEventHandler({
     const [credential] = rows;
     // The credential trying to authenticate is not registered, so there is no account to log in to
     if (!credential)
-      throw createError({ statusCode: 400, message: 'Credential not found' })
+      throw createError({ status: 400, message: 'Credential not found' })
 
     return {
       ...credential,
@@ -49,7 +49,7 @@ export default defineWebAuthnAuthenticateEventHandler({
 
       const [user] = rows;
     if (!user)
-      throw createError({ statusCode: 400, message: 'Credential not found' })
+      throw createError({ status: 400, message: 'Credential not found' })
 
     // Update the counter
     await db
