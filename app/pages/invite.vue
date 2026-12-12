@@ -15,6 +15,7 @@
 
 <script lang="ts" setup>
 import { isAuthStatus } from '~/composable/apiErrorToast';
+const { $api } = useNuxtApp();
 
 const inviteURL = ref('');
 
@@ -28,7 +29,7 @@ useHead({
 
 async function getInvite() {
   try {
-    const res = await $fetch('/api/invite', {
+    const res = await $api('/api/invite', {
       method: 'POST'
     });
     const currentUrl = useRequestURL();

@@ -58,11 +58,11 @@ describe('every server/api handler calls authorizeRequest (or is allow-listed)',
 });
 
 describe('client files that override onResponseError forward 401s', () => {
-  // A page's per-call `onResponseError` REPLACES the global $fetch guard (ofetch
+  // A page's per-call `onResponseError` REPLACES the `$api` guard (ofetch
   // merges options as {...defaults, ...input}), so any file that overrides it
   // must route 401s through `reportNonAuthError` — otherwise the forced-logout
   // fix silently regresses on that call site.
-  const GUARD_PLUGIN = relative(appDir, resolve(here, '../../app/plugins/api-auth-guard.client.ts'));
+  const GUARD_PLUGIN = relative(appDir, resolve(here, '../../app/plugins/api-auth-guard.ts'));
 
   const appFiles = walk(appDir).filter((f) => /\.(ts|vue)$/.test(f));
   const overriding = appFiles.filter((f) => {
@@ -75,4 +75,26 @@ describe('client files that override onResponseError forward 401s', () => {
       expect(readFileSync(file, 'utf8')).toMatch(/reportNonAuthError/);
     });
   }
+});
+describe('client code reaches the app API through the guarded $api', () => {
+  // Since Nuxt 4.6, `$fetch` (and the fetcher inside `useFetch`) is imported
+  // from #build/fetch and bound once, so the session-expiry guard can no longer
+  // wrap it by replacing globalThis.$fetch. The guard lives on the `$api`
+  // instance provided by app/plugins/api-auth-guard.ts; a bare `$fetch(...)`,
+  // `useFetch(...)` or `useLazyFetch(...)` in app code silently skips it. Use
+  // `useNuxtApp().$api`, `useApiFetch` or `useLazyApiFetch` instead.
+  const BARE_FETCH = /(?<![\w.$])\$fetch\s*[<(]/;
+  const BARE_USE_FETCH = /\buse(?:Lazy)?Fetch\s*[<(]/;
+
+  it('has no bare $fetch / useFetch / useLazyFetch calls under app/', () => {
+    const offenders = walk(appDir)
+      .filter((f) => /\.(ts|vue)$/.test(f) && !/\.test\.ts$/.test(f))
+      .filter((f) => {
+        const src = readFileSync(f, 'utf8');
+        return BARE_FETCH.test(src) || BARE_USE_FETCH.test(src);
+      })
+      .map((f) => relative(appDir, f))
+      .sort();
+    expect(offenders).toEqual([]);
+  });
 });

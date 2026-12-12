@@ -4,7 +4,7 @@
 
 export function useNotifications() {
   const { public: { vapidPublicKey } } = useRuntimeConfig();
-  const { $pwa } = useNuxtApp();
+  const { $pwa, $api } = useNuxtApp();
   const toast = useToast();
 
   const loading = useState<boolean>('notifications:loading', () => false);
@@ -95,7 +95,7 @@ export function useNotifications() {
   }
 
   async function saveSubscription(sub: PushSubscription) {
-    await $fetch('/api/subscriptions', {
+    await $api('/api/subscriptions', {
       method: 'POST',
       body: {
         details: sub
@@ -104,7 +104,7 @@ export function useNotifications() {
   }
 
   async function deleteSubscription(sub: PushSubscription) {
-    return $fetch('/api/subscriptions', {
+    return $api('/api/subscriptions', {
       method: 'DELETE',
       query: {
         endpoint: sub.endpoint

@@ -7,13 +7,19 @@ function emptyCollection(): FeatureCollection {
   return { type: 'FeatureCollection', features: [] };
 }
 
+function apiFetcher(): Fetcher {
+  const { $api } = useNuxtApp();
+  return (url) => $api<Feature>(url);
+}
+
 export function useMapFeatures(params: {
   routeIds: Ref<string[]>;
   stopIds: Ref<string[]>;
   fetcher?: Fetcher;
 }): { routesData: Ref<FeatureCollection>; stopsData: Ref<FeatureCollection> } {
-  // `$fetch` is a Nuxt auto-import available at runtime; tests inject `fetcher`.
-  const fetcher: Fetcher = params.fetcher ?? ((url) => $fetch<Feature>(url));
+  // Defaults to the app's guarded `$api` (app/plugins/api-auth-guard.ts); tests
+  // inject `fetcher`.
+  const fetcher: Fetcher = params.fetcher ?? apiFetcher();
 
   const routeCache = new Map<string, Feature | null>();
   const stopCache = new Map<string, Feature | null>();

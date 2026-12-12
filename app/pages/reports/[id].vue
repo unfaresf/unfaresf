@@ -38,11 +38,11 @@ useHead({
   title: `UnfareSF - Report ${route.params.id}`
 });
 
-const { data: report } = await useLazyFetch<SelectReport>(`/api/reports/${route.params.id}`, {
+const { data: report } = await useLazyApiFetch<SelectReport>(`/api/reports/${route.params.id}`, {
   server: false,
 });
 
-const { data: broadcasts } = await useLazyFetch(`/api/broadcasts`, {
+const { data: broadcasts } = await useLazyApiFetch(`/api/broadcasts`, {
   server: false,
   query: {
     from: sub(new Date(), {hours: 12}).toISOString(),

@@ -137,12 +137,12 @@ const geolocation = ref<GeolocationPosition>();
 type mapInt = Prettify<
   Omit<SelectIntegration, "options"> & { options: MapOptions }
 > | null;
-const { data: mapIntegration } = await useFetch<mapInt>(
+const { data: mapIntegration } = await useApiFetch<mapInt>(
   "/api/integrations/map"
 );
 
 const shiftStartTime = getDateMinusNHours(shiftLength);
-const { data: broadcasts, status: broadcastsStatus } = await useLazyFetch(
+const { data: broadcasts, status: broadcastsStatus } = await useLazyApiFetch(
   "/api/broadcasts",
   {
     server: false,

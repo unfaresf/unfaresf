@@ -85,7 +85,7 @@ import getDateMinusNHours from "#shared/utils/get-date-minus-n-hours";
 import { reportNonAuthError, isAuthStatus } from "~/composable/apiErrorToast";
 import { useDocumentVisibility } from "@vueuse/core";
 
-const { $pwa } = useNuxtApp();
+const { $pwa, $api } = useNuxtApp();
 
 definePageMeta({
   middleware: ["auth"],
@@ -120,7 +120,7 @@ const {
 async function dismiss(row: SelectReport) {
   try {
     disabledRows.value.add(row.id);
-    await $fetch(`/api/reports/${row.id}`, {
+    await $api(`/api/reports/${row.id}`, {
       method: "PUT",
       body: {
         approved: false,
@@ -162,7 +162,7 @@ const {
   data: unreviewedReports,
   pending: reportsPending,
   refresh: refreshReports,
-} = await useLazyFetch<ReportsGetResp>("/api/reports", {
+} = await useLazyApiFetch<ReportsGetResp>("/api/reports", {
   server: false,
   query: { page: page, limit: limit, reviewed: reviewed },
   default: () => ({ count: 0, result: [] }),
@@ -182,7 +182,7 @@ const {
   data: broadcasts,
   pending: broadcastsPending,
   refresh: refreshBroadcastsFetch,
-} = await useLazyFetch(`/api/broadcasts`, {
+} = await useLazyApiFetch(`/api/broadcasts`, {
   server: false,
   // watch: false — refreshBroadcasts() below is the sole trigger. Without
   // this, useFetch's own default reactive watch on `query` would *also*

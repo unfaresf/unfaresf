@@ -54,6 +54,7 @@ type RouteWithSearchString = Route & {
 </script>
 
 <script setup lang="ts">
+const { $api } = useNuxtApp();
 const loading = ref(false);
 const { isMobile } = useDevice();
 
@@ -90,7 +91,7 @@ onMounted(() => {
 const agencyId = computed(() => props.agency.agencyId);
 
 const getAgencyRoutes = async ({ agencyId }: { agencyId: string }) => {
-  const routes = await $fetch<Route[]>("/api/gtfs/routes", {
+  const routes = await $api<Route[]>("/api/gtfs/routes", {
     params: {
       agencyId,
     },

@@ -11,7 +11,8 @@ vi.mock('../../app/composable/authErrorGuard', () => ({
 
 const { toastAdd } = vi.hoisted(() => ({ toastAdd: vi.fn() }));
 mockNuxtImport('useToast', () => () => ({ add: toastAdd }));
-mockNuxtImport('useNuxtApp', () => () => ({ runWithContext: (fn: any) => fn() }));
+// No useNuxtApp mock: @nuxt/test-utils v4 applies mocks before Nuxt boots, and
+// the real app's runWithContext() already calls straight through.
 
 afterEach(() => {
   toastAdd.mockClear();

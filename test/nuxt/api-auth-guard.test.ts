@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { mockNuxtImport, registerEndpoint } from '@nuxt/test-utils/runtime';
 import { createError } from 'h3';
 import { handleApiAuthError, isGuardedApiUrl } from '../../app/composable/authErrorGuard';
-import authGuardPlugin from '../../app/plugins/api-auth-guard.client';
+import authGuardPlugin from '../../app/plugins/api-auth-guard';
 
 const { state } = vi.hoisted(() => ({
   state: {
@@ -16,10 +16,13 @@ const { state } = vi.hoisted(() => ({
   },
 }));
 
+// `fetch` is what nuxt-auth-utils' session plugin calls while Nuxt boots;
+// @nuxt/test-utils v4 applies these mocks before the app starts.
 mockNuxtImport('useUserSession', () => () => ({
   loggedIn: { value: state.loggedIn },
   clear: state.clear,
   session: state.session,
+  fetch: async () => {},
 }));
 mockNuxtImport('useToast', () => () => ({ add: state.toastAdd }));
 mockNuxtImport('useRoute', () => () => ({ path: state.routePath, fullPath: state.routeFullPath }));
@@ -128,18 +131,39 @@ describe('handleApiAuthError', () => {
 });
 
 describe('api-auth-guard plugin wiring', () => {
-  it('routes a real 401 through handleApiAuthError', async () => {
-    registerEndpoint('/api/reports', () => { throw createError({ statusCode: 401 }); });
-    const original = globalThis.$fetch;
+  it('provides an $api that routes a real 401 through handleApiAuthError', async () => {
+    const unregister = registerEndpoint('/api/reports', () => { throw createError({ statusCode: 401 }); });
     try {
       // @ts-expect-error minimal fake nuxtApp
-      await authGuardPlugin({ runWithContext: (fn: () => unknown) => fn() });
-      await globalThis.$fetch('/api/reports').catch(() => {});
+      const { provide } = await authGuardPlugin({ runWithContext: (fn: () => unknown) => fn() });
+      await provide.api('/api/reports').catch(() => {});
       expect(state.navigate).toHaveBeenCalledWith(
         expect.objectContaining({ path: '/sign-in' }),
       );
     } finally {
-      globalThis.$fetch = original;
+      unregister();
+    }
+  });
+
+  it('is installed in the app: useNuxtApp().$api carries the guard', async () => {
+    const unregister = registerEndpoint('/api/reports', () => { throw createError({ statusCode: 401 }); });
+    try {
+      await useNuxtApp().$api('/api/reports').catch(() => {});
+      expect(state.navigate).toHaveBeenCalledWith(
+        expect.objectContaining({ path: '/sign-in' }),
+      );
+    } finally {
+      unregister();
+    }
+  });
+
+  it('lets a 401 from bare $fetch through unguarded (why app code must use $api)', async () => {
+    const unregister = registerEndpoint('/api/reports', () => { throw createError({ statusCode: 401 }); });
+    try {
+      await $fetch('/api/reports').catch(() => {});
+      expect(state.navigate).not.toHaveBeenCalled();
+    } finally {
+      unregister();
     }
   });
 });

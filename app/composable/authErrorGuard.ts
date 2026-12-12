@@ -1,8 +1,8 @@
 import type { FetchContext } from 'ofetch';
 
 // The app's own API paths, minus the prefixes nuxt-auth-utils owns: `clear()`
-// DELETEs `/api/_auth/session` through the patched $fetch, and the webauthn
-// sign-in flows live under `/api/webauthn/`.
+// DELETEs `/api/_auth/session`, and the webauthn sign-in flows live under
+// `/api/webauthn/`.
 const AUTH_EXEMPT = ['/api/_auth/', '/api/webauthn/'];
 
 // Only a 401 from the app's own guarded API means "your session is gone"; a

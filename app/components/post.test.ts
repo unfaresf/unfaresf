@@ -1,10 +1,25 @@
 import { vi, it, expect } from "vitest";
 import { mountSuspended, registerEndpoint } from "@nuxt/test-utils/runtime";
 import { flushPromises } from "@vue/test-utils";
-import { createError } from "h3";
+import { createError, readBody, type HTTPMethod } from "h3";
 import { Post, ReportSummary, ReportForm } from "#components";
 import type { SelectReport } from "../../db/schema";
 import { faker } from "@faker-js/faker";
+
+// The component fetches through the app's guarded `$api`
+// (app/plugins/api-auth-guard.ts), so assert on what the endpoint receives
+// rather than spying on one particular fetch instance.
+function recordRequests(url: string, method: HTTPMethod, respond: () => unknown = () => null) {
+  const bodies: unknown[] = [];
+  const unregister = registerEndpoint(url, {
+    method,
+    handler: async (event) => {
+      bodies.push(await readBody(event));
+      return respond();
+    },
+  });
+  return { bodies, unregister };
+}
 
 const mockReport: SelectReport = {
   id: 123,
@@ -113,54 +128,50 @@ it("should not show the report form if a broadcast has already been sent", async
 });
 
 it("should mark the report as not approved with the API", async () => {
-  const mockFetch = vi.spyOn(global, "$fetch");
-  registerEndpoint(`/api/reports`, {
-    method: "PUT",
-    handler: () => ({
-      id: 123,
-      reviewedAt: new Date(),
-    }),
-  });
+  const { bodies, unregister } = recordRequests(`/api/reports/${mockReport.id}`, "PUT", () => ({
+    id: 123,
+    reviewedAt: new Date(),
+  }));
 
-  const component = await mountSuspended(Post, {
-    props: {
-      report: mockReport,
-    },
-  });
-  component.find("#post-dismiss-button").trigger("click");
+  try {
+    const component = await mountSuspended(Post, {
+      props: {
+        report: mockReport,
+      },
+    });
+    await component.find("#post-dismiss-button").trigger("click");
+    await flushPromises();
 
-  expect(mockFetch).toHaveBeenCalledWith(`/api/reports/${mockReport.id}`, {
-    method: "PUT",
-    body: {
-      approved: false,
-    },
-  });
+    expect(bodies).toEqual([{ approved: false }]);
+  } finally {
+    unregister();
+  }
 });
 
 it("should mark the report as approved with the API", async () => {
-  const mockFetch = vi.spyOn(global, "$fetch");
-  registerEndpoint(`/api/broadcasts`, {
-    method: "POST",
-    handler: () => ({
-      id: 123,
-      reviewedAt: new Date(),
-    }),
-  });
+  const { bodies, unregister } = recordRequests(`/api/broadcasts`, "POST", () => ({
+    id: 123,
+    reviewedAt: new Date(),
+  }));
 
-  const component = await mountSuspended(Post, {
-    props: {
-      report: mockReport,
-    },
-  });
-  component.find("#broadcast-form-submit-btn").trigger("click");
+  try {
+    const component = await mountSuspended(Post, {
+      props: {
+        report: mockReport,
+      },
+    });
+    await component.find("#broadcast-form-submit-btn").trigger("click");
+    await flushPromises();
 
-  expect(mockFetch).toHaveBeenCalledWith(`/api/broadcasts`, {
-    method: "POST",
-    body: {
-      message: "4:00 AM: Fare inspectors at Mission south",
-      reportId: mockReport.id,
-    },
-  });
+    expect(bodies).toEqual([
+      {
+        message: "4:00 AM: Fare inspectors at Mission south",
+        reportId: mockReport.id,
+      },
+    ]);
+  } finally {
+    unregister();
+  }
 });
 
 // Values shaped like the ReportForm selects emit them (select/agency.vue,
@@ -201,32 +212,35 @@ async function mountReviewedExternalReport() {
 
 it("should broadcast the summary built from the review form, not the scraped message", async () => {
   registerGtfs();
-  registerEndpoint(`/api/broadcasts`, { method: "POST", handler: () => null });
-  const mockFetch = vi.spyOn(global, "$fetch");
-  mockFetch.mockClear();
+  const broadcasts = recordRequests(`/api/broadcasts`, "POST");
+  const reportUpdates = recordRequests(`/api/reports/${externalReport.id}`, "PUT");
 
-  const component = await mountReviewedExternalReport();
+  try {
+    const component = await mountReviewedExternalReport();
 
-  const summary = "4:00 AM: Fare inspectors on 38 (Downtown) from Powell";
-  expect(component.findComponent(ReportSummary).text()).toBe(summary);
+    const summary = "4:00 AM: Fare inspectors on 38 (Downtown) from Powell";
+    expect(component.findComponent(ReportSummary).text()).toBe(summary);
 
-  await component.find("#broadcast-form-submit-btn").trigger("click");
-  await flushPromises();
+    await component.find("#broadcast-form-submit-btn").trigger("click");
+    await flushPromises();
 
-  // The reviewed details go with the broadcast, so the server saves both in
-  // one transaction rather than marking the report reviewed beforehand.
-  expect(mockFetch).toHaveBeenCalledWith(`/api/broadcasts`, {
-    method: "POST",
-    body: {
-      message: summary,
-      reportId: externalReport.id,
-      route: geary,
-      stop: powell,
-      passenger: true,
-    },
-  });
-  expect(mockFetch).not.toHaveBeenCalledWith(`/api/reports/${externalReport.id}`, expect.anything());
-  expect(component.emitted("success")).toHaveLength(1);
+    // The reviewed details go with the broadcast, so the server saves both in
+    // one transaction rather than marking the report reviewed beforehand.
+    expect(broadcasts.bodies).toEqual([
+      {
+        message: summary,
+        reportId: externalReport.id,
+        route: geary,
+        stop: powell,
+        passenger: true,
+      },
+    ]);
+    expect(reportUpdates.bodies).toEqual([]);
+    expect(component.emitted("success")).toHaveLength(1);
+  } finally {
+    broadcasts.unregister();
+    reportUpdates.unregister();
+  }
 });
 
 it("should stay open for a retry when the broadcast fails", async () => {
@@ -252,19 +266,22 @@ it("should stay open for a retry when the broadcast fails", async () => {
 
 it("should not broadcast an external-source report until the review form is complete", async () => {
   registerGtfs();
-  const mockFetch = vi.spyOn(global, "$fetch");
-  mockFetch.mockClear();
+  const broadcasts = recordRequests(`/api/broadcasts`, "POST");
 
-  const component = await mountSuspended(Post, {
-    props: {
-      report: externalReport,
-    },
-  });
-  await component.findComponent(ReportForm).setValue({ agency: muni, passenger: false });
+  try {
+    const component = await mountSuspended(Post, {
+      props: {
+        report: externalReport,
+      },
+    });
+    await component.findComponent(ReportForm).setValue({ agency: muni, passenger: false });
 
-  expect(component.findComponent(ReportSummary).text()).not.toContain(externalReport.message);
-  await component.find("#broadcast-form-submit-btn").trigger("click");
-  await flushPromises();
+    expect(component.findComponent(ReportSummary).text()).not.toContain(externalReport.message);
+    await component.find("#broadcast-form-submit-btn").trigger("click");
+    await flushPromises();
 
-  expect(mockFetch).not.toHaveBeenCalledWith(`/api/broadcasts`, expect.anything());
+    expect(broadcasts.bodies).toEqual([]);
+  } finally {
+    broadcasts.unregister();
+  }
 });
