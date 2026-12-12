@@ -3,13 +3,21 @@
 // so useFetch keeps forwarding the request's cookies via useRequestFetch().
 // createUseFetch is a compiler macro: these must stay exported from a scanned
 // directory (app/composables/) for Nuxt to inject their keys.
+
+// A function rather than an inline `...(import.meta.client ? … : {})`: under
+// vitest's transform that inline spread evaluates to `{}` (the production
+// client bundle is fine), which would leave the guard untested.
+function guardedFetcher() {
+  return import.meta.client ? { $fetch: useNuxtApp().$api } : {};
+}
+
 export const useApiFetch = createUseFetch((callerOptions) => ({
-  ...(import.meta.client ? { $fetch: useNuxtApp().$api } : {}),
+  ...guardedFetcher(),
   ...callerOptions,
 }));
 
 export const useLazyApiFetch = createUseFetch((callerOptions) => ({
   lazy: true,
-  ...(import.meta.client ? { $fetch: useNuxtApp().$api } : {}),
+  ...guardedFetcher(),
   ...callerOptions,
 }));

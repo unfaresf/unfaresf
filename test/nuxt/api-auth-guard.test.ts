@@ -3,6 +3,9 @@ import { mockNuxtImport, registerEndpoint } from '@nuxt/test-utils/runtime';
 import { createError } from 'h3';
 import { handleApiAuthError, isGuardedApiUrl } from '../../app/composable/authErrorGuard';
 import authGuardPlugin from '../../app/plugins/api-auth-guard';
+import { useApiFetch, useLazyApiFetch } from '../../app/composables/api-fetch';
+import { mountSuspended } from '@nuxt/test-utils/runtime';
+import { defineComponent, h } from 'vue';
 
 const { state } = vi.hoisted(() => ({
   state: {
@@ -166,4 +169,29 @@ describe('api-auth-guard plugin wiring', () => {
       unregister();
     }
   });
+});
+
+describe('useApiFetch / useLazyApiFetch send requests through the guarded $api', () => {
+  // These composables inject `$api` as useFetch's fetcher on the client. If
+  // that injection is lost, a 401 on a page like /reports/:id leaves the user
+  // on a blank page instead of bouncing to sign-in.
+  for (const [name, composable] of [['useApiFetch', useApiFetch], ['useLazyApiFetch', useLazyApiFetch]] as const) {
+    it(`${name}: a 401 bounces to sign-in`, async () => {
+      const unregister = registerEndpoint('/api/reports/1', () => { throw createError({ statusCode: 401 }); });
+      try {
+        const Probe = defineComponent({
+          setup() {
+            composable('/api/reports/1', { server: false, key: `guard-probe-${name}` });
+            return () => h('div');
+          },
+        });
+        await mountSuspended(Probe);
+        await vi.waitFor(() =>
+          expect(state.navigate).toHaveBeenCalledWith(expect.objectContaining({ path: '/sign-in' })),
+        );
+      } finally {
+        unregister();
+      }
+    });
+  }
 });
