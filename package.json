@@ -24,7 +24,7 @@
     "postinstall": "nuxt prepare",
     "typecheck": "nuxt typecheck",
     "db:generate": "drizzle-kit generate --config=drizzle.config.ts",
-    "db:migrate": "drizzle-kit up --config=drizzle.config.ts",
+    "db:migrate": "drizzle-kit migrate --config=drizzle.config.ts",
     "gtfs:init": "node ./gtfs/init.js",
     "gtfs:migrate": "drizzle-kit up --config=drizzle-gtfs.config.ts",
     "generate-icons": "pwa-assets-generator",
