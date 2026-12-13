@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test'
 import Database from 'better-sqlite3'
+import { collectHydrationWarnings } from './hydration'
 
 // Matches DB_FILE_NAME in .env.e2e.
 const E2E_DB_FILE = 'db/data/local-e2e.db'
@@ -28,6 +29,19 @@ function waitForReportsFetch(page: import('@playwright/test').Page) {
 function waitForBroadcastsFetch(page: import('@playwright/test').Page) {
   return page.waitForResponse((res) => res.url().includes('/api/broadcasts') && res.request().method() === 'GET')
 }
+
+// Reports and broadcasts load client-side (server: false). The Refresh
+// button's loading state must render the same on the server and in the
+// browser's first (hydrating) render.
+test('reports page hydrates without mismatches', async ({ page }) => {
+  const hydrationWarnings = collectHydrationWarnings(page)
+  const initialReports = waitForReportsFetch(page)
+  const initialBroadcasts = waitForBroadcastsFetch(page)
+  await page.goto('/reports')
+  await Promise.all([initialReports, initialBroadcasts])
+  await expect(page.getByRole('button', { name: 'Refresh' })).toBeEnabled()
+  expect(hydrationWarnings).toEqual([])
+})
 
 test('refresh button re-fetches reports and broadcasts independently', async ({ page }) => {
   // Registered before goto: the client-side fetch (useLazyFetch, server:false)

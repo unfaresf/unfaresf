@@ -1,7 +1,7 @@
 <template>
   <UCard class="mt-6" :ui="{ body: 'px-4 py-0 sm:p-6 sm:py-0' }">
     <UTable
-      :loading="usersStatus === 'pending' || users === null"
+      :loading="isAwaitingData(usersStatus)"
       loading-color="primary"
       empty="No users"
       :columns="userColumns"
@@ -102,16 +102,20 @@ import { UButton, UCard, UIcon } from '#components';
 import type { TableColumn } from '@nuxt/ui';
 import MastodonSettingsUpdate from '~/components/mastodon-settings-update.vue';
 import { reportNonAuthError } from '~/composable/apiErrorToast';
+import { isAwaitingData } from '~/composable/fetchStatus';
 
 definePageMeta({
   middleware: ['admin'],
 });
 
 // Cells are rendered via #userName-cell / #roles-cell / #expand-cell slots.
+// The expand column has no `header` on purpose: `header: ''` renders an empty
+// text node that the server HTML omits, a hydration mismatch. Left out, the
+// table's default header renders nothing on both sides.
 const userColumns: TableColumn<any>[] = [
   { accessorKey: 'userName', header: 'User' },
   { accessorKey: 'roles', header: 'Roles' },
-  { id: 'expand', header: '' },
+  { id: 'expand' },
 ];
 
 useHead({
