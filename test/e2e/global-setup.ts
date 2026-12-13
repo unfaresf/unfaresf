@@ -38,15 +38,20 @@ export default async function globalSetup(_config: FullConfig) {
   await page.locator('input[name="username"]').fill('e2e-admin')
   await page.getByRole('button', { name: /sign up/i }).click()
 
-  // Wait for the `unfare-session` cookie, which is set the moment registration
-  // succeeds (Set-Cookie on the webauthn verify response). This is independent of
-  // how long the authenticated landing page (`navigateTo('/')`) takes to render
-  // its data — on a cold dev server that render can exceed a page-URL wait.
+  // Wait until the session holds the signed-in user, which happens the moment
+  // registration succeeds (Set-Cookie on the webauthn verify response). An
+  // `unfare-session` cookie alone proves nothing: the register options request
+  // reads the session (getUserSession), which sets an empty one before
+  // verification finishes, and saving that would leave the auth project signed
+  // out. context.request shares the browser context's cookies. This is
+  // independent of how long the authenticated landing page (`navigateTo('/')`)
+  // takes to render its data — on a cold dev server that render can exceed a
+  // page-URL wait.
   const deadline = Date.now() + 30_000
   let hasSession = false
   while (Date.now() < deadline) {
-    const cookies = await context.cookies()
-    if (cookies.some((c) => c.name === 'unfare-session')) {
+    const res = await context.request.get('/api/_auth/session')
+    if (res.ok() && (await res.json()).user) {
       hasSession = true
       break
     }
@@ -56,7 +61,7 @@ export default async function globalSetup(_config: FullConfig) {
   if (!hasSession) {
     const toastText = await page.locator('[role="alert"], .fixed').allInnerTexts().catch(() => [])
     throw new Error(
-      `E2E global-setup: no unfare-session cookie after sign-up (url ${page.url()}). ` +
+      `E2E global-setup: no signed-in session after sign-up (url ${page.url()}). ` +
       `Toast/error text: ${JSON.stringify(toastText)}.`,
     )
   }

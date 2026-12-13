@@ -25,6 +25,8 @@ export function useMobileNav() {
   const authedDropdown = computed<DropdownMenuItem[]>(() => {
     const isAdmin = user.value ? user.value.roles.includes('Admin') : false;
     return [
+      // Every signed-in user manages their own passkeys.
+      { label: 'Passkeys', icon: 'i-heroicons-finger-print', to: '/account' },
       { label: 'Invite', icon: 'i-heroicons-envelope-open', to: '/invite', disabled: !isAdmin },
       { label: 'Settings', icon: 'i-heroicons-adjustments-horizontal', to: '/settings', disabled: !isAdmin },
       { label: 'Logout', icon: 'i-heroicons-arrow-right-start-on-rectangle', onSelect: () => { logout().catch((e) => console.error(e)); } },

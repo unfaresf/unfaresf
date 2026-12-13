@@ -1,29 +1,6 @@
 import { test, expect, type Page } from '@playwright/test'
 import Database from 'better-sqlite3'
-import { addVirtualAuthenticator } from './webauthn'
-
-// Matches DB_FILE_NAME in .env.e2e.
-const E2E_DB_FILE = 'db/data/local-e2e.db'
-
-// Matches .env.e2e (see global-setup.ts): the SIGN_UP_KEY as invite-id creates
-// a user without an invite row.
-const SIGN_UP_KEY = '7e3717d6-ccc8-444d-a8e7-78e212e842f9'
-
-// Clicking before the button is hydrated does nothing (or, for the sign-up
-// form, a native GET submit), so wait for Vue to own it first.
-async function waitForHydratedButton(page: Page, label: RegExp) {
-  await page.waitForFunction(
-    (source) => {
-      const re = new RegExp(source, 'i')
-      const btn = [...document.querySelectorAll('button')].find((b) => re.test(b.textContent ?? '')) as
-        | (HTMLButtonElement & { __vnode?: unknown; __vueParentComponent?: unknown })
-        | undefined
-      return !!(btn && (btn.__vueParentComponent || btn.__vnode))
-    },
-    label.source,
-    { timeout: 15_000 },
-  )
-}
+import { addVirtualAuthenticator, E2E_DB_FILE, SIGN_UP_KEY, waitForHydratedButton } from './webauthn'
 
 async function sessionCookie(page: Page) {
   const cookies = await page.context().cookies()
