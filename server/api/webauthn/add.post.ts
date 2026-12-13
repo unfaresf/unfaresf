@@ -5,10 +5,24 @@ import type { AuthenticatorTransport } from '@simplewebauthn/server';
 import { manageOwnPasskeys } from '../../../shared/utils/abilities';
 import { LEGACY_SUPPORTED_ALGORITHM_IDS } from '../../utils/webauthn';
 import { algFromPublicKey } from '../../utils/passkey-algorithms';
-import { storeChallenge, getChallenge } from '../../utils/webauthn-challenges';
+import { storeChallenge as storeBaseChallenge, getChallenge as getBaseChallenge } from '../../utils/webauthn-challenges';
 import { insertCredential, credentialsForUser } from '../../utils/passkeys';
 
 const MAX_PASSKEY_NAME_LENGTH = 64;
+
+// The challenges table is shared with sign-in and sign-up, keyed only by attemptId.
+// Namespacing the key by the add ceremony and the session user means a challenge
+// minted elsewhere (or for another user) is 'Challenge expired' here.
+async function challengeKey(event: Parameters<typeof storeBaseChallenge>[0], attemptId: string) {
+  const session = await getUserSession(event);
+  const userId = session.user?.id;
+  if (userId === undefined) throw createError({ status: 401, message: 'Unauthenticated' });
+  return `add:${userId}:${attemptId}`;
+}
+const storeChallenge: typeof storeBaseChallenge = async (event, challenge, attemptId) =>
+  storeBaseChallenge(event, challenge, await challengeKey(event, attemptId));
+const getChallenge: typeof getBaseChallenge = async (event, attemptId) =>
+  getBaseChallenge(event, await challengeKey(event, attemptId));
 
 export default defineWebAuthnRegisterEventHandler({
   storeChallenge,

@@ -85,3 +85,49 @@ test("another user's passkey cannot be renamed or removed (403, unchanged)", asy
 
   expect(credentialsOf('e2e-admin')).toEqual([victim])
 })
+
+// getChallenge runs before verifyRegistrationResponse, so a challenge that is
+// not bound to this session user and the add ceremony fails as 'Challenge
+// expired' even with a bogus response body.
+async function redeemAdd(page: Page, userName: string, attemptId: string) {
+  const res = await page.request.post('/api/webauthn/add', {
+    data: { verify: true, attemptId, user: { userName }, response: { id: 'x', rawId: 'x', type: 'public-key', response: {} } },
+  })
+  return { status: res.status(), message: (await res.json()).message }
+}
+
+test('a sign-in challenge cannot be redeemed at /add', async ({ page, request }) => {
+  const userName = `e2e-bind-a-${Date.now()}`
+  await signUp(page, userName)
+  const before = credentialsOf(userName)
+
+  const opts = await request.post('/api/webauthn/authenticate', { data: { verify: false } })
+  expect(opts.status()).toBe(200)
+  const { attemptId } = await opts.json()
+  expect(attemptId).toBeTruthy()
+
+  expect(await redeemAdd(page, userName, attemptId)).toEqual({ status: 400, message: 'Challenge expired' })
+  expect(credentialsOf(userName)).toEqual(before)
+})
+
+test("one user's add challenge cannot be redeemed by another user", async ({ page, browser }) => {
+  const nameA = `e2e-bind-b1-${Date.now()}`
+  const nameB = `e2e-bind-b2-${Date.now()}`
+  await signUp(page, nameA)
+
+  const ctxB = await browser.newContext({ ignoreHTTPSErrors: true, baseURL: 'https://localhost:3000' })
+  try {
+    const pageB = await ctxB.newPage()
+    await signUp(pageB, nameB)
+    const beforeB = credentialsOf(nameB)
+
+    const opts = await page.request.post('/api/webauthn/add', { data: { verify: false, user: { userName: nameA } } })
+    expect(opts.status()).toBe(200)
+    const { attemptId } = await opts.json()
+
+    expect(await redeemAdd(pageB, nameB, attemptId)).toEqual({ status: 400, message: 'Challenge expired' })
+    expect(credentialsOf(nameB)).toEqual(beforeB)
+  } finally {
+    await ctxB.close()
+  }
+})
