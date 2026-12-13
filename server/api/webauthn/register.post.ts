@@ -4,6 +4,7 @@ import { users, credentials, invites, Roles, type InsertUser, type SelectUser, t
 import { DB as db } from '../../sqlite-service';
 import { validate as uuidValidate } from 'uuid';
 import type { WebAuthnCredential } from '#auth-utils';
+import { LEGACY_SUPPORTED_ALGORITHM_IDS } from '../../utils/webauthn';
 
 const insertUser = db.$client.prepare<InsertUser, SelectUser>('INSERT INTO users (username, roles) VALUES (@userName, @roles) RETURNING *');
 const insertCredential = db.$client.prepare<InsertCredential, void>('INSERT INTO credentials (user_id, id, public_key, counter, backed_up, transports) VALUES (@userId, @id, @publicKey, @counter, @backedUp, @transports)');
@@ -11,6 +12,7 @@ type numberBoolean = 1 | 0;
 const updateInvte = db.$client.prepare<[numberBoolean, number], void>('UPDATE invites SET used = ? WHERE id = ?');
 
 export default defineWebAuthnRegisterEventHandler({
+  getOptions: () => ({ supportedAlgorithmIDs: LEGACY_SUPPORTED_ALGORITHM_IDS }),
   // optional
   async validateUser(signUpBody, event) {
     // bonus: check if the user is already authenticated to link a credential to his account
@@ -18,13 +20,13 @@ export default defineWebAuthnRegisterEventHandler({
     // And verify that the email is the same as the one in session
     const session = await getUserSession(event)
     if (session.user && session.user.userName !== signUpBody.userName) {
-      throw createError({ statusCode: 400, message: 'Username does not match current session' })
+      throw createError({ status: 400, message: 'Username does not match current session' })
     }
 
     const { inviteId, userName } = signUpBody;
 
     if (!uuidValidate(inviteId)) {
-      throw createError({ statusCode: 400, message: 'Invalid invite' });
+      throw createError({ status: 400, message: 'Invalid invite' });
     }
 
     let dbInvites = await db.select().from(invites).where(
@@ -37,12 +39,12 @@ export default defineWebAuthnRegisterEventHandler({
 
     const { signUpKey } = useRuntimeConfig();
     if (!dbInvites.length && signUpKey !== inviteId) {
-      throw createError({ statusCode: 400, message: 'Invalid invite' });
+      throw createError({ status: 400, message: 'Invalid invite' });
     }
 
     let existingUser = await db.select().from(users).where(eq(users.userName, userName));
     if (existingUser.length) {
-      throw createError({ statusCode: 400, message: 'User already exists' });
+      throw createError({ status: 400, message: 'User already exists' });
     }
 
     return {

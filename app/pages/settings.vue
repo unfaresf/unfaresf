@@ -129,7 +129,7 @@ const mapInt = ref();
 const twitterInt = ref();
 const bskyInt = ref();
 
-const { data: users, status:usersStatus, refresh } = await useLazyFetch("/api/users", {
+const { data: users, status:usersStatus, refresh } = await useLazyApiFetch("/api/users", {
   server: false,
   query: { page: page, limit: limit },
   watch: [page],
@@ -141,7 +141,7 @@ async function onDeleteUser() {
   await refresh();
 }
 
-const { data: integrations, status:integrationsStatus } = await useLazyFetch('/api/integrations', {
+const { data: integrations, status:integrationsStatus } = await useLazyApiFetch('/api/integrations', {
   server: false,
   onResponseError(ctx) {
     reportNonAuthError(ctx);

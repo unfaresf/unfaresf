@@ -1,6 +1,6 @@
 import { defineComponent } from "vue";
-import { mockComponent } from "@nuxt/test-utils/runtime";
-import { beforeAll, vi } from "vitest";
+import { mockComponent, mockNuxtImport } from "@nuxt/test-utils/runtime";
+import { beforeAll, beforeEach, vi } from "vitest";
 import { migrate } from "drizzle-orm/better-sqlite3/migrator";
 
 beforeAll(() => {
@@ -38,17 +38,34 @@ beforeAll(() => {
   });
 });
 
+// @nuxt/test-utils v4 boots Nuxt in a beforeAll, i.e. after test files are
+// collected. Server modules that read config at import time (sqlite-service,
+// unfareLogger) are imported during collection and would hit "[nuxt] instance
+// unavailable". Until the app exists, answer with the runtime config the test
+// environment seeded into window.__NUXT__ — the same object Nuxt builds its
+// config from once it boots — and defer to the real composable afterwards.
+mockNuxtImport("useRuntimeConfig", (original) => {
+  return (...args: Parameters<typeof original>) =>
+    tryUseNuxtApp() ? original(...args) : (window as any).__NUXT__.config;
+});
+
 // Each test file runs in its own isolated Vitest module context, so
 // server/sqlite-service instantiates a fresh SQLite connection per file. With
 // DB_FILE_NAME=:memory: that is a private, empty in-memory database per file —
 // clean isolation with no shared state, which lets test files run in parallel.
 //
 // Import the singleton lazily: sqlite-service reads useRuntimeConfig() at module
-// load, which only works once the Nuxt test context exists (inside a hook, not
-// at setup-file top level). This resolves to the same per-file :memory:
-// connection the app code uses, so migrating it here creates the schema before
-// any test queries it — a separate :memory: connection would be a different DB.
-beforeAll(async () => {
+// load, which only works once the Nuxt app exists. @nuxt/test-utils v4 boots
+// Nuxt in a beforeAll registered by its own setup file, which is merged in
+// *after* this one — so a beforeAll here would run before Nuxt is up. A
+// beforeEach runs after every beforeAll, and setup-file hooks run before the
+// test file's own beforeEach, so the schema exists before any test queries it.
+// This resolves to the same per-file :memory: connection the app code uses —
+// a separate :memory: connection would be a different DB.
+let migrated = false;
+beforeEach(async () => {
+  if (migrated) return;
   const { DB } = await import("../server/sqlite-service");
   migrate(DB, { migrationsFolder: "./db/migrations" });
+  migrated = true;
 });

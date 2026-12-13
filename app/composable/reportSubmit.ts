@@ -2,12 +2,13 @@ import type { ReportPostSchema } from "~/components/report-form.vue";
 
 export const useReportSubmit = () => {
   const toast = useToast();
+  const { $api } = useNuxtApp();
   const submitting = ref(false);
 
   async function onSubmit(report?: ReportPostSchema) {
     submitting.value = true;
     try {
-      await $fetch("/api/reports", {
+      await $api("/api/reports", {
         method: "POST",
         body: report,
       });

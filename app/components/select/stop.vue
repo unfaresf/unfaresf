@@ -50,6 +50,7 @@ export type Stop = z.infer<typeof stopSchema>;
 
 <script setup lang="ts">
 import { watchDebounced } from "@vueuse/core";
+const { $api } = useNuxtApp();
 
 type StopOption = Stop & { displayLabel: string };
 const withLabel = (s: Stop): StopOption => ({
@@ -103,7 +104,7 @@ const getRouteStops = async ({
   routeId: string;
   directionId?: number;
 }) => {
-  const stops = await $fetch<Stop[]>("/api/gtfs/stops", {
+  const stops = await $api<Stop[]>("/api/gtfs/stops", {
     params: {
       routeId,
       directionId,
@@ -121,7 +122,7 @@ const getAgencyStops = async ({
   query?: string;
   geolocation?: GeolocationPosition;
 }) => {
-  const stops = await $fetch<Stop[]>("/api/gtfs/stops/search", {
+  const stops = await $api<Stop[]>("/api/gtfs/stops/search", {
     params: {
       q: query?.trim() || undefined,
       agencyId,

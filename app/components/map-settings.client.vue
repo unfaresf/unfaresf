@@ -47,6 +47,7 @@ import { type SelectIntegration, mapIntegrationOptionSchema } from '../../db/sch
 import type { FormSubmitEvent } from '@nuxt/ui';
 import { z } from 'zod';
 import { isAuthStatus } from '~/composable/apiErrorToast';
+const { $api } = useNuxtApp();
 
 const mapIntegrationFormSchema = z.object({
   enable: z.boolean(),
@@ -101,14 +102,14 @@ if (props.integration) {
 }
 
 async function updateMapOptions(id:number, formData:MapIntegrationFormData) {
-  return $fetch(`/api/integrations/${id}`, {
+  return $api(`/api/integrations/${id}`, {
     method: 'PUT',
     body: formData
   });
 }
 
 async function createMapOptions(formData:MapIntegrationFormData) {
-  return $fetch(`/api/integrations`, {
+  return $api(`/api/integrations`, {
     method: 'POST',
     body: formData,
   });

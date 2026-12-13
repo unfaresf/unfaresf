@@ -132,6 +132,7 @@ import type {
 import type { Route } from "./select/route.vue";
 import type { MapOptions } from "../../db/schema";
 import { useMapFeatures } from "~/composable/useMapFeatures";
+const { $api } = useNuxtApp();
 
 // The layer components' `filter` prop expects maplibre's expression/legacy
 // filter union. Annotating with the broad `FilterSpecification` fails because
@@ -260,7 +261,7 @@ const routeLabels = computed((): MapFeatureFilter => {
 });
 
 if (props.showBroadcasts) {
-  const { data } = await useLazyFetch("/api/broadcasts/geo", {
+  const { data } = await useLazyApiFetch("/api/broadcasts/geo", {
     server: false,
   });
   watch(
@@ -301,7 +302,7 @@ watch(
       pendingRouteDetailsReq = new AbortController();
 
       try {
-        const routeDetails = await $fetch(
+        const routeDetails = await $api(
           `/api/gtfs/routes/${newRoute.routeId}`,
           {
             signal: pendingRouteDetailsReq.signal,
@@ -333,7 +334,7 @@ watch(
       }
       pendingStopDetailsReq = new AbortController();
       try {
-        const [stopDetails] = await $fetch(`/api/gtfs/stops/${newStopId}`, {
+        const [stopDetails] = await $api(`/api/gtfs/stops/${newStopId}`, {
           signal: pendingStopDetailsReq.signal,
         });
         transitMap.map?.easeTo({

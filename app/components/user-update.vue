@@ -31,6 +31,7 @@ import { type GetUser, Roles } from '../../db/schema';
 import type { FormSubmitEvent } from '@nuxt/ui';
 import { z } from 'zod';
 import { isAuthStatus } from '~/composable/apiErrorToast';
+const { $api } = useNuxtApp();
 
 const props = defineProps<{
   user: GetUser,
@@ -55,7 +56,7 @@ const state = ref({
 async function deleteUser(userId:number) {
   try {
     loading.value = true;
-    await $fetch(`/api/users/${userId}`, {
+    await $api(`/api/users/${userId}`, {
       method: 'delete'
     });
     toast.add({
@@ -79,7 +80,7 @@ async function deleteUser(userId:number) {
 async function onSubmit(event: FormSubmitEvent<userUpdateSchema>) {
   try {
     loading.value = true;
-    await $fetch(`/api/users/${props.user.id}`, {
+    await $api(`/api/users/${props.user.id}`, {
       method: 'put',
       body: {
         roles: event.data.roles
