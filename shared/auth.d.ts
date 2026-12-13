@@ -16,7 +16,10 @@ declare module '#auth-utils' {
     loggedInAt: number,
   }
 
-  interface SecureSessionData {}
+  // Server-only: the credential behind the current session.
+  interface SecureSessionData {
+    credentialId?: string,
+  }
 }
 
 export {}

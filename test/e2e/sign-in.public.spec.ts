@@ -1,5 +1,9 @@
 import { test, expect, type Page } from '@playwright/test'
+import Database from 'better-sqlite3'
 import { addVirtualAuthenticator } from './webauthn'
+
+// Matches DB_FILE_NAME in .env.e2e.
+const E2E_DB_FILE = 'db/data/local-e2e.db'
 
 // Matches .env.e2e (see global-setup.ts): the SIGN_UP_KEY as invite-id creates
 // a user without an invite row.
@@ -52,6 +56,24 @@ test('a passkey registered at sign-up signs the user back in', async ({ page }) 
   await page.getByRole('button', { name: /sign in/i }).click()
   await expect.poll(() => sessionUserName(page), { timeout: 30_000 }).toBe('e2e-sign-in')
   await expect(page).not.toHaveURL(/\/sign-in/)
+
+  // Sign-up and sign-in recorded the passkey's metadata.
+  const db = new Database(E2E_DB_FILE, { readonly: true })
+  try {
+    const row = db
+      .prepare(
+        `SELECT c.alg, c.aaguid, c.created_at AS createdAt, c.last_used_at AS lastUsedAt
+         FROM credentials c JOIN users u ON u.id = c.user_id WHERE u.username = ?`,
+      )
+      .get('e2e-sign-in') as { alg: number | null; aaguid: string | null; createdAt: number | null; lastUsedAt: number | null }
+    expect([-8, -7, -257]).toContain(row.alg)
+    expect(typeof row.aaguid).toBe('string')
+    expect(row.createdAt).not.toBeNull()
+    expect(row.lastUsedAt).not.toBeNull()
+    expect(row.lastUsedAt!).toBeGreaterThanOrEqual(row.createdAt!)
+  } finally {
+    db.close()
+  }
 })
 
 test('signing up with an unknown invite shows "Invalid invite" and signs no one in', async ({ page }) => {

@@ -1,28 +1,11 @@
 import { eq } from 'drizzle-orm';
-import { credentials, users, challenges, type Roles } from '../../../db/schema';
+import { credentials, users } from '../../../db/schema';
 import { DB as db } from '../../sqlite-service';
+import { storeChallenge, getChallenge } from '../../utils/webauthn-challenges';
 
 export default defineWebAuthnAuthenticateEventHandler({
-  async storeChallenge(event, challenge, attemptId) {
-    // Store the challenge in a KV store or DB
-    // await useStorage().setItem(`attempt:${attemptId}`, challenge)
-    await db.insert(challenges).values({
-      id: attemptId,
-      challenge,
-    });
-  },
-  async getChallenge(event, attemptId) {
-    const challenge = (await db
-      .delete(challenges)
-      .where(eq(challenges.id, attemptId))
-      .returning({ challenge: challenges.challenge }))[0];
-
-    if (!challenge) {
-      throw createError({ status: 400, message: 'Challenge expired' });
-    }
-
-    return challenge.challenge;
-  },
+  storeChallenge,
+  getChallenge,
   async getCredential(event, credentialId) {
     const rows = await db
       // Explicit columns: a bare select() would also request the newer metadata
@@ -63,7 +46,7 @@ export default defineWebAuthnAuthenticateEventHandler({
     // Update the counter
     await db
       .update(credentials)
-      .set({ counter: authenticationInfo.newCounter })
+      .set({ counter: authenticationInfo.newCounter, lastUsedAt: new Date() })
       .where(eq(credentials.id, credential.id));
 
     await setUserSession(event, {
@@ -73,6 +56,7 @@ export default defineWebAuthnAuthenticateEventHandler({
         roles: JSON.parse(user.roles),
       },
       loggedInAt: Date.now(),
+      secure: { credentialId: credential.id },
     });
   },
 })

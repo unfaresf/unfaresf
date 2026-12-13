@@ -5,13 +5,22 @@ import { DB as db } from '../../sqlite-service';
 import { validate as uuidValidate } from 'uuid';
 import type { WebAuthnCredential } from '#auth-utils';
 import { LEGACY_SUPPORTED_ALGORITHM_IDS } from '../../utils/webauthn';
+import { algFromPublicKey } from '../../utils/passkey-algorithms';
+import { storeChallenge, getChallenge } from '../../utils/webauthn-challenges';
 
 const insertUser = db.$client.prepare<InsertUser, SelectUser>('INSERT INTO users (username, roles) VALUES (@userName, @roles) RETURNING *');
-const insertCredential = db.$client.prepare<InsertCredential, void>('INSERT INTO credentials (user_id, id, public_key, counter, backed_up, transports) VALUES (@userId, @id, @publicKey, @counter, @backedUp, @transports)');
+// created_at is set in SQL (unixepoch()), so it is not a parameter.
+type InsertCredentialParams = Pick<InsertCredential, 'userId' | 'id' | 'publicKey' | 'counter' | 'backedUp' | 'transports'> & {
+  alg: number;
+  aaguid: string | null;
+};
+const insertCredential = db.$client.prepare<InsertCredentialParams, void>('INSERT INTO credentials (user_id, id, public_key, counter, backed_up, transports, alg, aaguid, created_at) VALUES (@userId, @id, @publicKey, @counter, @backedUp, @transports, @alg, @aaguid, unixepoch())');
 type numberBoolean = 1 | 0;
 const updateInvite = db.$client.prepare<[numberBoolean, string], void>('UPDATE invites SET used = ? WHERE id = ?');
 
 export default defineWebAuthnRegisterEventHandler({
+  storeChallenge,
+  getChallenge,
   getOptions: () => ({ supportedAlgorithmIDs: LEGACY_SUPPORTED_ALGORITHM_IDS }),
   // optional
   async validateUser(signUpBody, event) {
@@ -84,7 +93,9 @@ export default defineWebAuthnRegisterEventHandler({
         publicKey: credential.publicKey,
         counter: credential.counter,
         backedUp: credential.backedUp ? 1 : 0,
-        transports: JSON.stringify(credential.transports ?? [])
+        transports: JSON.stringify(credential.transports ?? []),
+        alg: algFromPublicKey(credential.publicKey),
+        aaguid: credential.aaguid ?? null,
       });
 
       if (typeof user.inviteId === 'string' && !usingSignUpKey) {
@@ -104,6 +115,7 @@ export default defineWebAuthnRegisterEventHandler({
           roles: JSON.parse(dbUser.roles),
         },
         loggedInAt: Date.now(),
+        secure: { credentialId: credential.id },
       })
     } else {
       throw new Error('unable to register new user');
