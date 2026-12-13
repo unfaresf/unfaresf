@@ -2,7 +2,7 @@ import { it, expect, afterEach, beforeEach, describe } from 'vitest';
 import { eq, inArray } from 'drizzle-orm';
 import { DB } from '../sqlite-service';
 import { users, credentials } from '../../db/schema';
-import { listPasskeys, passkeyOwner, renamePasskey, deletePasskey } from './passkeys';
+import { listPasskeys, passkeyOwner, renamePasskey, deletePasskey, insertCredential, credentialsForUser } from './passkeys';
 
 const usernames = ['passkeys-test-a', 'passkeys-test-b'];
 let a: number;
@@ -100,5 +100,45 @@ describe('deletePasskey', () => {
   it('returns not-found for an unknown id', () => {
     addCredential(a, 'a-1');
     expect(deletePasskey(a, 'nope')).toBe('not-found');
+  });
+});
+
+describe('insertCredential', () => {
+  it('stores name, alg, aaguid and sets created_at', () => {
+    const before = Math.floor(Date.now() / 1000) - 1;
+    insertCredential({
+      userId: a, id: 'ins-1', publicKey: 'pk', counter: 3, backedUp: true,
+      transports: ['internal', 'hybrid'], alg: -7, aaguid: 'aaguid-1', name: 'Laptop',
+    });
+
+    const row = DB.select().from(credentials).where(eq(credentials.id, 'ins-1')).get()!;
+    expect(row.userId).toBe(a);
+    expect(row.name).toBe('Laptop');
+    expect(row.alg).toBe(-7);
+    expect(row.aaguid).toBe('aaguid-1');
+    expect(row.counter).toBe(3);
+    expect(row.backedUp).toBe(1);
+    expect(row.transports).toBe('["internal","hybrid"]');
+    expect(row.createdAt!.getTime() / 1000).toBeGreaterThanOrEqual(before);
+  });
+
+  it('accepts a null name and aaguid', () => {
+    insertCredential({ userId: a, id: 'ins-2', publicKey: 'pk', counter: 0, backedUp: false, transports: [], alg: -8, aaguid: null, name: null });
+    const row = DB.select().from(credentials).where(eq(credentials.id, 'ins-2')).get()!;
+    expect(row.name).toBeNull();
+    expect(row.aaguid).toBeNull();
+    expect(row.backedUp).toBe(0);
+  });
+});
+
+describe('credentialsForUser', () => {
+  it('returns only that user\'s ids with parsed transports', () => {
+    addCredential(a, 'c-1', { transports: '["internal"]' });
+    addCredential(a, 'c-2', { transports: 'not json' });
+    addCredential(b, 'c-3');
+    const list = credentialsForUser(a);
+    expect(list.map((c) => c.id).sort()).toEqual(['c-1', 'c-2']);
+    expect(list.find((c) => c.id === 'c-1')!.transports).toEqual(['internal']);
+    expect(list.find((c) => c.id === 'c-2')!.transports).toEqual([]);
   });
 });

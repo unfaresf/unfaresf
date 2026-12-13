@@ -59,3 +59,40 @@ export function deletePasskey(userId: number, credentialId: string): 'deleted' |
   if (deleteUnlessLast().run(credentialId, userId, userId).changes > 0) return 'deleted';
   return selectOwned().get(credentialId, userId) ? 'last' : 'not-found';
 }
+
+// The single credential INSERT, used by sign-up and by adding a passkey.
+// created_at is set in SQL. Callers that need atomicity run it inside their own
+// better-sqlite3 transaction.
+const insertCredentialStmt = () => db.$client.prepare<{
+  userId: number; id: string; publicKey: string; counter: number; backedUp: number;
+  transports: string; alg: number; aaguid: string | null; name: string | null;
+}, void>(
+  'INSERT INTO credentials (user_id, id, public_key, counter, backed_up, transports, alg, aaguid, name, created_at) VALUES (@userId, @id, @publicKey, @counter, @backedUp, @transports, @alg, @aaguid, @name, unixepoch())',
+);
+const selectUserCredentials = () => db.$client.prepare<[number], { id: string; transports: string }>(
+  'SELECT id, transports FROM credentials WHERE user_id = ?',
+);
+
+export function insertCredential(row: {
+  userId: number; id: string; publicKey: string; counter: number; backedUp: boolean;
+  transports: string[]; alg: number; aaguid: string | null; name: string | null;
+}): void {
+  insertCredentialStmt().run({
+    ...row,
+    backedUp: row.backedUp ? 1 : 0,
+    transports: JSON.stringify(row.transports),
+  });
+}
+
+// Credential ids and transports for WebAuthn excludeCredentials. Transports are
+// stored as a JSON string; anything unparseable counts as none.
+export function credentialsForUser(userId: number): { id: string; transports: string[] }[] {
+  return selectUserCredentials().all(userId).map((row) => {
+    let transports: string[] = [];
+    try {
+      const parsed = JSON.parse(row.transports);
+      if (Array.isArray(parsed)) transports = parsed;
+    } catch { /* leave empty */ }
+    return { id: row.id, transports };
+  });
+}
