@@ -57,6 +57,13 @@ export const credentials = sqliteTable(
     counter: integer().notNull(),
     backedUp: integer("backed_up").notNull(),
     transports: text().notNull(),
+    // Passkey metadata. Nullable with no default: SQLite's ADD COLUMN rejects
+    // non-constant defaults such as unixepoch().
+    name: text(),
+    alg: integer(),
+    aaguid: text(),
+    createdAt: integer("created_at", { mode: "timestamp" }),
+    lastUsedAt: integer("last_used_at", { mode: "timestamp" }),
   },
   (table) => [primaryKey({ columns: [table.id, table.userId] })]
 );

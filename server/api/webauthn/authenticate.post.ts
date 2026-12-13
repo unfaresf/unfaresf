@@ -25,7 +25,16 @@ export default defineWebAuthnAuthenticateEventHandler({
   },
   async getCredential(event, credentialId) {
     const rows = await db
-      .select()
+      // Explicit columns: a bare select() would also request the newer metadata
+      // columns, which don't exist until the post-deploy migration has run.
+      .select({
+        userId: credentials.userId,
+        id: credentials.id,
+        publicKey: credentials.publicKey,
+        counter: credentials.counter,
+        backedUp: credentials.backedUp,
+        transports: credentials.transports,
+      })
       .from(credentials)
       .where(eq(credentials.id, credentialId))
 
