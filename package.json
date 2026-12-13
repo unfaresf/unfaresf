@@ -32,7 +32,7 @@
   },
   "devDependencies": {
     "@faker-js/faker": "^9.8.0",
-    "@nuxt/devtools": "^4.0.0-alpha.7",
+    "@nuxt/devtools": "^4.3.0",
     "@nuxt/test-utils": "^4.5.0",
     "@nuxt/ui": "^4.13.2",
     "@nuxtjs/device": "^3.2.4",
