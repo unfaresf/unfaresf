@@ -9,7 +9,7 @@ import { LEGACY_SUPPORTED_ALGORITHM_IDS } from '../../utils/webauthn';
 const insertUser = db.$client.prepare<InsertUser, SelectUser>('INSERT INTO users (username, roles) VALUES (@userName, @roles) RETURNING *');
 const insertCredential = db.$client.prepare<InsertCredential, void>('INSERT INTO credentials (user_id, id, public_key, counter, backed_up, transports) VALUES (@userId, @id, @publicKey, @counter, @backedUp, @transports)');
 type numberBoolean = 1 | 0;
-const updateInvte = db.$client.prepare<[numberBoolean, number], void>('UPDATE invites SET used = ? WHERE id = ?');
+const updateInvite = db.$client.prepare<[numberBoolean, string], void>('UPDATE invites SET used = ? WHERE id = ?');
 
 export default defineWebAuthnRegisterEventHandler({
   getOptions: () => ({ supportedAlgorithmIDs: LEGACY_SUPPORTED_ALGORITHM_IDS }),
@@ -88,7 +88,7 @@ export default defineWebAuthnRegisterEventHandler({
       });
 
       if (typeof user.inviteId === 'string' && !usingSignUpKey) {
-        updateInvte.run(1, userId);
+        updateInvite.run(1, user.inviteId);
       }
     }))(user, credential);
 
