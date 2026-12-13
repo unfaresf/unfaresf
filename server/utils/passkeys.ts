@@ -57,7 +57,13 @@ export function renamePasskey(userId: number, credentialId: string, name: string
 
 export function deletePasskey(userId: number, credentialId: string): 'deleted' | 'last' | 'not-found' {
   if (deleteUnlessLast().run(credentialId, userId, userId).changes > 0) return 'deleted';
-  return selectOwned().get(credentialId, userId) ? 'last' : 'not-found';
+  return credentialExists(userId, credentialId) ? 'last' : 'not-found';
+}
+
+// Whether the user still has this passkey. A session that signed in with a
+// passkey ends once it's gone (server/plugins/authorization-resolver.ts).
+export function credentialExists(userId: number, credentialId: string): boolean {
+  return selectOwned().get(credentialId, userId) !== undefined;
 }
 
 // The single credential INSERT, used by sign-up and by adding a passkey.

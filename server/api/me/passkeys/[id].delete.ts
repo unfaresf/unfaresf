@@ -21,5 +21,11 @@ export default defineEventHandler(async (event) => {
   if (result === 'last') {
     throw createError({ statusCode: 409, statusMessage: "You can't remove your only passkey" });
   }
+  // Every session that signed in with the removed passkey is now signed out
+  // (server/plugins/authorization-resolver.ts), but not this one: drop its
+  // credentialId. setUserSession would merge and keep it, so replace instead.
+  if (id === session.secure?.credentialId) {
+    await replaceUserSession(event, { user: session.user, loggedInAt: session.loggedInAt });
+  }
   setResponseStatus(event, 204);
 });

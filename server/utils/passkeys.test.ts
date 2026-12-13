@@ -2,7 +2,7 @@ import { it, expect, afterEach, beforeEach, describe } from 'vitest';
 import { eq, inArray } from 'drizzle-orm';
 import { DB } from '../sqlite-service';
 import { users, credentials } from '../../db/schema';
-import { listPasskeys, passkeyOwner, renamePasskey, deletePasskey, insertCredential, credentialsForUser, passkeySummary } from './passkeys';
+import { listPasskeys, passkeyOwner, renamePasskey, deletePasskey, credentialExists, insertCredential, credentialsForUser, passkeySummary } from './passkeys';
 
 const usernames = ['passkeys-test-a', 'passkeys-test-b'];
 let a: number;
@@ -100,6 +100,26 @@ describe('deletePasskey', () => {
   it('returns not-found for an unknown id', () => {
     addCredential(a, 'a-1');
     expect(deletePasskey(a, 'nope')).toBe('not-found');
+  });
+});
+
+describe('credentialExists', () => {
+  it('is true for the owner\'s id', () => {
+    addCredential(a, 'a-1');
+    expect(credentialExists(a, 'a-1')).toBe(true);
+  });
+
+  it('is false once the passkey is deleted', () => {
+    addCredential(a, 'a-1');
+    addCredential(a, 'a-2');
+    expect(deletePasskey(a, 'a-1')).toBe('deleted');
+    expect(credentialExists(a, 'a-1')).toBe(false);
+    expect(credentialExists(a, 'a-2')).toBe(true);
+  });
+
+  it('is false for another user\'s id', () => {
+    addCredential(b, 'b-1');
+    expect(credentialExists(a, 'b-1')).toBe(false);
   });
 });
 

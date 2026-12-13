@@ -95,7 +95,7 @@
   <UModal
     v-model:open="removeOpen"
     title="Remove this passkey?"
-    :description="`${removeTarget?.name ?? 'Passkey'} will no longer sign you in to UnfareSF.`"
+    :description="removeDescription"
   >
     <template #footer>
       <div class="flex w-full justify-end gap-2">
@@ -197,6 +197,15 @@ async function saveRename(id: string) {
 const removeOpen = ref(false);
 const removeTarget = ref<Passkey | null>(null);
 const removing = ref(false);
+
+// Removing a passkey signs out every other session that used it, but the server
+// keeps this one signed in when it removes its own (`current`) passkey.
+const removeDescription = computed(() => {
+  const removed = `${removeTarget.value?.name ?? 'Passkey'} will no longer sign you in to UnfareSF.`;
+  return removeTarget.value?.current
+    ? `${removed} You'll stay signed in here, but next time you'll need another passkey to sign in on this device.`
+    : removed;
+});
 
 function askRemove(passkey: Passkey) {
   removeTarget.value = passkey;
