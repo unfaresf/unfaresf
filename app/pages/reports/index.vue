@@ -15,7 +15,7 @@
               aria-label="Refresh"
               color="neutral"
               variant="ghost"
-              :loading="reportsPending || broadcastsPending"
+              :loading="isAwaitingData(reportsStatus) || isAwaitingData(broadcastsStatus)"
               @click="refreshAll"
             />
             <USelect
@@ -83,6 +83,7 @@ import { sub, formatDistanceToNow } from "date-fns";
 import { asWriteable } from "#shared/types/utils";
 import getDateMinusNHours from "#shared/utils/get-date-minus-n-hours";
 import { reportNonAuthError, isAuthStatus } from "~/composable/apiErrorToast";
+import { isAwaitingData } from "~/composable/fetchStatus";
 import { useDocumentVisibility } from "@vueuse/core";
 
 const { $pwa, $api } = useNuxtApp();
@@ -160,7 +161,7 @@ type ReportsGetResp = {
 };
 const {
   data: unreviewedReports,
-  pending: reportsPending,
+  status: reportsStatus,
   refresh: refreshReports,
 } = await useLazyApiFetch<ReportsGetResp>("/api/reports", {
   server: false,
@@ -180,7 +181,7 @@ const broadcastFrom = ref(getDateMinusNHours(shiftLength).toISOString());
 
 const {
   data: broadcasts,
-  pending: broadcastsPending,
+  status: broadcastsStatus,
   refresh: refreshBroadcastsFetch,
 } = await useLazyApiFetch(`/api/broadcasts`, {
   server: false,
