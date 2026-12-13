@@ -2,7 +2,7 @@ import { it, expect, afterEach, beforeEach, describe } from 'vitest';
 import { eq, inArray } from 'drizzle-orm';
 import { DB } from '../sqlite-service';
 import { users, credentials } from '../../db/schema';
-import { listPasskeys, passkeyOwner, renamePasskey, deletePasskey, insertCredential, credentialsForUser } from './passkeys';
+import { listPasskeys, passkeyOwner, renamePasskey, deletePasskey, insertCredential, credentialsForUser, passkeySummary } from './passkeys';
 
 const usernames = ['passkeys-test-a', 'passkeys-test-b'];
 let a: number;
@@ -140,5 +140,31 @@ describe('credentialsForUser', () => {
     expect(list.map((c) => c.id).sort()).toEqual(['c-1', 'c-2']);
     expect(list.find((c) => c.id === 'c-1')!.transports).toEqual(['internal']);
     expect(list.find((c) => c.id === 'c-2')!.transports).toEqual([]);
+  });
+});
+
+describe('passkeySummary', () => {
+  it('counts every passkey and lists distinct non-null algs, sorted', () => {
+    addCredential(a, 'a-1', { alg: -7 });
+    addCredential(a, 'a-2', { alg: -7 });
+    addCredential(a, 'a-3', { alg: -8 });
+    addCredential(a, 'a-4');
+    addCredential(b, 'b-1', { alg: -257 });
+
+    const summary = passkeySummary([a, b]);
+
+    expect(summary.get(a)).toEqual({ count: 4, algs: [-8, -7] });
+    expect(summary.get(b)).toEqual({ count: 1, algs: [-257] });
+  });
+
+  it('omits users without passkeys and only covers the ids asked for', () => {
+    addCredential(a, 'a-1', { alg: -7 });
+
+    expect(passkeySummary([b]).has(b)).toBe(false);
+    expect(passkeySummary([b]).has(a)).toBe(false);
+  });
+
+  it('returns an empty map for no ids', () => {
+    expect(passkeySummary([]).size).toBe(0);
   });
 });

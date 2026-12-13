@@ -16,6 +16,9 @@
       <template #roles-cell="{ row }">
         <span>{{ row.original.roles.join(', ') }}</span>
       </template>
+      <template #passkeys-cell="{ row }">
+        <span>{{ passkeyCell(row.original) }}</span>
+      </template>
       <template #expand-cell="{ row }">
         <div class="flex justify-end">
           <UButton
@@ -103,6 +106,7 @@ import type { TableColumn } from '@nuxt/ui';
 import MastodonSettingsUpdate from '~/components/mastodon-settings-update.vue';
 import { reportNonAuthError } from '~/composable/apiErrorToast';
 import { isAwaitingData } from '~/composable/fetchStatus';
+import { algorithmLabel } from '../../shared/utils/passkey-algorithms';
 
 definePageMeta({
   middleware: ['admin'],
@@ -115,8 +119,13 @@ definePageMeta({
 const userColumns: TableColumn<any>[] = [
   { accessorKey: 'userName', header: 'User' },
   { accessorKey: 'roles', header: 'Roles' },
+  { id: 'passkeys', header: 'Passkeys' },
   { id: 'expand' },
 ];
+
+function passkeyCell(user: { passkeyCount: number; passkeyAlgs: number[] }) {
+  return `${user.passkeyCount} · ${user.passkeyAlgs.map(algorithmLabel).join(', ')}`.trim();
+}
 
 useHead({
   title: 'UnfareSF - Settings'

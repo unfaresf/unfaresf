@@ -96,3 +96,26 @@ export function credentialsForUser(userId: number): { id: string; transports: st
     return { id: row.id, transports };
   });
 }
+
+export type PasskeySummary = { count: number; algs: number[] };
+
+// One grouped query for a page of users. Users with no passkeys are absent from
+// the map. `count` includes passkeys whose alg is NULL; `algs` does not.
+export function passkeySummary(userIds: number[]): Map<number, PasskeySummary> {
+  const summary = new Map<number, PasskeySummary>();
+  if (userIds.length === 0) return summary;
+  const placeholders = userIds.map(() => '?').join(', ');
+  const rows = db.$client
+    .prepare<number[], { user_id: number; alg: number | null; n: number }>(
+      `SELECT user_id, alg, count(*) AS n FROM credentials WHERE user_id IN (${placeholders}) GROUP BY user_id, alg`,
+    )
+    .all(...userIds);
+  for (const row of rows) {
+    const entry = summary.get(row.user_id) ?? { count: 0, algs: [] };
+    entry.count += row.n;
+    if (row.alg !== null) entry.algs.push(row.alg);
+    summary.set(row.user_id, entry);
+  }
+  for (const entry of summary.values()) entry.algs.sort((x, y) => x - y);
+  return summary;
+}
