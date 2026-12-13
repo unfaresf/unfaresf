@@ -49,6 +49,7 @@ import type { SelectReport } from "../../db/schema";
 import getPlainTextSummary from "#shared/utils/get-plain-text-summary";
 import { reportSchema, type ReportPostSchema } from "./report-form.vue";
 import { isAuthStatus } from "~/composable/apiErrorToast";
+const { $api } = useNuxtApp();
 
 // What the reviewer fills in for an external-source (e.g. Mastodon) report.
 // Starts with passenger off, like the report page, so the stop select shows.
@@ -120,7 +121,7 @@ async function postBroadcast(msg: string): Promise<boolean> {
   const { route, stop, passenger } = reviewFormState.value;
   pending.value = true;
   try {
-    await $fetch("/api/broadcasts", {
+    await $api("/api/broadcasts", {
       method: "POST",
       body: {
         message: msg,
@@ -154,7 +155,7 @@ async function postBroadcast(msg: string): Promise<boolean> {
 async function dismiss(reportId: number) {
   try {
     pending.value = true;
-    await $fetch(`/api/reports/${reportId}`, {
+    await $api(`/api/reports/${reportId}`, {
       method: "PUT",
       body: {
         approved: false,

@@ -67,7 +67,7 @@ const agency = computed<Agency | AgencyOption | undefined>({
 });
 const agencyAltNames = useAgencyAltNames();
 
-const { data: agencyOptions } = await useFetch("/api/gtfs/agencies", {
+const { data: agencyOptions } = await useApiFetch("/api/gtfs/agencies", {
   transform: (data) =>
     data
       .map((agency) => ({

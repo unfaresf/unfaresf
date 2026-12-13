@@ -24,6 +24,7 @@
   import type { FormSubmitEvent } from '@nuxt/ui';
   import { z } from 'zod';
   import { isAuthStatus } from '~/composable/apiErrorToast';
+  const { $api } = useNuxtApp();
   
   const twitterIntegrationFormSchema = z.object({
     enable: z.boolean(),
@@ -53,14 +54,14 @@
   }
   
   async function updateTwitterOptions(id:number, formData: TwitterIntegrationFormData) {
-    return $fetch(`/api/integrations/${id}`, {
+    return $api(`/api/integrations/${id}`, {
       method: 'PUT',
       body: formData,
     });
   }
   
   async function createTwitterOptions(formData: TwitterIntegrationFormData) {
-    return $fetch(`/api/integrations`, {
+    return $api(`/api/integrations`, {
       method: 'POST',
       body: formData,
     });

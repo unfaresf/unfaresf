@@ -18,6 +18,9 @@ cacheDirectories = ['/root/.npm']
 paths = ['/app/node_modules/.bin']
 
 [phases.setup]
+# nixos-26.05 (2026-12-11): nodejs_24 = 24.22.3. Nuxt >= 4.6 and nuxt-auth-utils 0.6
+# need Node ^24.15.0; nixpacks itself can only pick a Node major.
+nixpkgsArchive = 'd80303f81960ce9fb2a936d5346dc2d84b847b6f'
 nixPkgs = [
     'nodejs_24',
     'npm-11_x',

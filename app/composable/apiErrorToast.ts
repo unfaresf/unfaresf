@@ -1,7 +1,7 @@
 import type { FetchContext } from 'ofetch';
 import { handleApiAuthError } from '~/composable/authErrorGuard';
 
-// A page's per-fetch `onResponseError` REPLACES the global $fetch guard (ofetch
+// A page's per-fetch `onResponseError` REPLACES the `$api` guard (ofetch
 // merges options as {...defaults, ...input}), so 401 is forwarded to the guard
 // here; 403 is the page's own concern; everything else gets a real, non-empty
 // toast (HTTP/2 has no `statusText`, which is why `title: response.statusText`
