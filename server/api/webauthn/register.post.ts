@@ -1,17 +1,21 @@
 // server/api/webauthn/register.post.ts
 import { and, eq, sql, between } from 'drizzle-orm';
-import { users, credentials, invites, Roles, type InsertUser, type SelectUser, type InsertCredential } from '../../../db/schema';
+import { users, invites, Roles, type InsertUser, type SelectUser } from '../../../db/schema';
 import { DB as db } from '../../sqlite-service';
 import { validate as uuidValidate } from 'uuid';
 import type { WebAuthnCredential } from '#auth-utils';
 import { LEGACY_SUPPORTED_ALGORITHM_IDS } from '../../utils/webauthn';
+import { algFromPublicKey } from '../../utils/passkey-algorithms';
+import { storeChallenge, getChallenge } from '../../utils/webauthn-challenges';
+import { insertCredential } from '../../utils/passkeys';
 
 const insertUser = db.$client.prepare<InsertUser, SelectUser>('INSERT INTO users (username, roles) VALUES (@userName, @roles) RETURNING *');
-const insertCredential = db.$client.prepare<InsertCredential, void>('INSERT INTO credentials (user_id, id, public_key, counter, backed_up, transports) VALUES (@userId, @id, @publicKey, @counter, @backedUp, @transports)');
 type numberBoolean = 1 | 0;
 const updateInvite = db.$client.prepare<[numberBoolean, string], void>('UPDATE invites SET used = ? WHERE id = ?');
 
 export default defineWebAuthnRegisterEventHandler({
+  storeChallenge,
+  getChallenge,
   getOptions: () => ({ supportedAlgorithmIDs: LEGACY_SUPPORTED_ALGORITHM_IDS }),
   // optional
   async validateUser(signUpBody, event) {
@@ -78,13 +82,16 @@ export default defineWebAuthnRegisterEventHandler({
       }
 
       // we now need to store the credential in our database and link it to the user
-      insertCredential.run({
+      insertCredential({
         userId: userId,
         id: credential.id,
         publicKey: credential.publicKey,
         counter: credential.counter,
-        backedUp: credential.backedUp ? 1 : 0,
-        transports: JSON.stringify(credential.transports ?? [])
+        backedUp: credential.backedUp,
+        transports: credential.transports ?? [],
+        alg: algFromPublicKey(credential.publicKey),
+        aaguid: credential.aaguid ?? null,
+        name: null,
       });
 
       if (typeof user.inviteId === 'string' && !usingSignUpKey) {
@@ -104,6 +111,7 @@ export default defineWebAuthnRegisterEventHandler({
           roles: JSON.parse(dbUser.roles),
         },
         loggedInAt: Date.now(),
+        secure: { credentialId: credential.id },
       })
     } else {
       throw new Error('unable to register new user');

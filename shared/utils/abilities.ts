@@ -51,3 +51,9 @@ export const deleteSubscription = defineAbility((user: User, subscriptionUserId:
   if (subscriptionUserId === null) return false;
   return user.id === subscriptionUserId;
 });
+// user passkey abilities
+export const manageOwnPasskeys = defineAbility((user: User, ownerUserId: number | null) => {
+  // The credential's owner is looked up in the route handler (passkeyOwner) and
+  // passed in; null means the credential does not exist.
+  return ownerUserId !== null && user.id === ownerUserId;
+});

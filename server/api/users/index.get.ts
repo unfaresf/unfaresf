@@ -3,6 +3,7 @@ import { DB as db } from "../../sqlite-service";
 import { users as usersTable, subscriptions as subscriptionsTable } from "../../../db/schema";
 import { getUsers } from "../../../shared/utils/abilities";
 import { z } from "zod";
+import { passkeySummary } from "../../utils/passkeys";
 
 const usersGetQuerySchema = z.object({
   page: z.number({ coerce: true }).min(0).int().default(0),
@@ -29,9 +30,13 @@ export default defineEventHandler(async (event) => {
       .orderBy(desc(usersTable.createdAt))
     ]);
     // JSON.parse of roles is because roles are stored as a stringified array of strings
+    const passkeys = passkeySummary(result.map(user => user.id));
     const users = result.map(user => {
+      const summary = passkeys.get(user.id);
       return {
         ...user,
+        passkeyCount: summary?.count ?? 0,
+        passkeyAlgs: summary?.algs ?? [],
         ...{ roles: JSON.parse(user.roles).sort() }
       };
     })

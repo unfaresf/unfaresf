@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { allows } from 'nuxt-authorization/utils';
-import { broadcastReportsDirectly } from '../../shared/utils/abilities';
+import { broadcastReportsDirectly, manageOwnPasskeys } from '../../shared/utils/abilities';
 import { Roles } from '../../db/schema';
 
 describe('broadcastReportsDirectly', () => {
@@ -18,5 +18,19 @@ describe('broadcastReportsDirectly', () => {
 
   it('denies a guest', async () => {
     await expect(allows(broadcastReportsDirectly, null as any)).resolves.toBe(false);
+  });
+});
+
+describe('manageOwnPasskeys', () => {
+  it('allows the owner', async () => {
+    await expect(allows(manageOwnPasskeys, { id: 1, roles: [] } as any, 1)).resolves.toBe(true);
+  });
+
+  it('denies another user', async () => {
+    await expect(allows(manageOwnPasskeys, { id: 2, roles: [Roles.Admin] } as any, 1)).resolves.toBe(false);
+  });
+
+  it('denies when the credential is unknown (null owner)', async () => {
+    await expect(allows(manageOwnPasskeys, { id: 1, roles: [] } as any, null)).resolves.toBe(false);
   });
 });

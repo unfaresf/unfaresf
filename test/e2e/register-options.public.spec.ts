@@ -12,3 +12,13 @@ test('registration options advertise only the legacy algorithms (EdDSA, ES256, R
   const { creationOptions } = await res.json()
   expect(creationOptions.pubKeyCredParams.map((p: { alg: number }) => p.alg)).toEqual([-8, -7, -257])
 })
+
+test('registration options carry a stored challenge and an attemptId', async ({ request }) => {
+  const res = await request.post('/api/webauthn/register', {
+    data: { verify: false, user: { userName: 'e2e-challenge-probe', inviteId: SIGN_UP_KEY } },
+  })
+  expect(res.status()).toBe(200)
+  const { creationOptions, attemptId } = await res.json()
+  expect(creationOptions.challenge).toBeTruthy()
+  expect(attemptId).toBeTruthy()
+})

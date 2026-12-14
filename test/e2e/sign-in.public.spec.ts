@@ -1,25 +1,6 @@
 import { test, expect, type Page } from '@playwright/test'
-import { addVirtualAuthenticator } from './webauthn'
-
-// Matches .env.e2e (see global-setup.ts): the SIGN_UP_KEY as invite-id creates
-// a user without an invite row.
-const SIGN_UP_KEY = '7e3717d6-ccc8-444d-a8e7-78e212e842f9'
-
-// Clicking before the button is hydrated does nothing (or, for the sign-up
-// form, a native GET submit), so wait for Vue to own it first.
-async function waitForHydratedButton(page: Page, label: RegExp) {
-  await page.waitForFunction(
-    (source) => {
-      const re = new RegExp(source, 'i')
-      const btn = [...document.querySelectorAll('button')].find((b) => re.test(b.textContent ?? '')) as
-        | (HTMLButtonElement & { __vnode?: unknown; __vueParentComponent?: unknown })
-        | undefined
-      return !!(btn && (btn.__vueParentComponent || btn.__vnode))
-    },
-    label.source,
-    { timeout: 15_000 },
-  )
-}
+import Database from 'better-sqlite3'
+import { addVirtualAuthenticator, E2E_DB_FILE, SIGN_UP_KEY, waitForHydratedButton } from './webauthn'
 
 async function sessionCookie(page: Page) {
   const cookies = await page.context().cookies()
@@ -52,6 +33,24 @@ test('a passkey registered at sign-up signs the user back in', async ({ page }) 
   await page.getByRole('button', { name: /sign in/i }).click()
   await expect.poll(() => sessionUserName(page), { timeout: 30_000 }).toBe('e2e-sign-in')
   await expect(page).not.toHaveURL(/\/sign-in/)
+
+  // Sign-up and sign-in recorded the passkey's metadata.
+  const db = new Database(E2E_DB_FILE, { readonly: true })
+  try {
+    const row = db
+      .prepare(
+        `SELECT c.alg, c.aaguid, c.created_at AS createdAt, c.last_used_at AS lastUsedAt
+         FROM credentials c JOIN users u ON u.id = c.user_id WHERE u.username = ?`,
+      )
+      .get('e2e-sign-in') as { alg: number | null; aaguid: string | null; createdAt: number | null; lastUsedAt: number | null }
+    expect([-8, -7, -257]).toContain(row.alg)
+    expect(typeof row.aaguid).toBe('string')
+    expect(row.createdAt).not.toBeNull()
+    expect(row.lastUsedAt).not.toBeNull()
+    expect(row.lastUsedAt!).toBeGreaterThanOrEqual(row.createdAt!)
+  } finally {
+    db.close()
+  }
 })
 
 test('signing up with an unknown invite shows "Invalid invite" and signs no one in', async ({ page }) => {
