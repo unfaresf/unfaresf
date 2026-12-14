@@ -13,3 +13,10 @@ export function algorithmLabel(alg: number | null): string {
   if (alg === null) return 'Unknown';
   return ALGORITHM_LABELS[alg] ?? `Unknown (alg ${alg})`;
 }
+
+// Admin users table cell: "2 · ES256 (P-256), EdDSA (Ed25519)", or just the
+// count when no algorithm is known (no passkeys, or only undecodable ones).
+export function passkeySummaryText(count: number, algs: number[]): string {
+  if (algs.length === 0) return String(count);
+  return `${count} · ${algs.map(algorithmLabel).join(', ')}`;
+}

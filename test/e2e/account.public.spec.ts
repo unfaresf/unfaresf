@@ -124,9 +124,9 @@ test('a user lists, adds, renames and removes their passkeys', async ({ page }) 
   await expect(nudge).toBeVisible()
 
   // 9. The server refuses to remove the last passkey too.
-  const list = (await (await page.request.get('/api/me/passkeys')).json()) as { id: string; name: string | null }[]
+  const list = (await (await page.request.get('/api/passkeys')).json()) as { id: string; name: string | null }[]
   expect(list.map((p) => p.name)).toEqual(['Phone'])
-  const del = await page.request.delete(`/api/me/passkeys/${encodeURIComponent(list[0]!.id)}`)
+  const del = await page.request.delete(`/api/passkeys/${encodeURIComponent(list[0]!.id)}`)
   expect(del.status()).toBe(409)
 
   // 10. Neither /account nor the sign-up/sign-in pages on the way hydrated

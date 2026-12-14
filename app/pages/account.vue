@@ -119,7 +119,7 @@ useHead({
   title: 'UnfareSF - Your passkeys',
 });
 
-// Matches the server: PATCH /api/me/passkeys/[id] accepts 1–64 characters and
+// Matches the server: PATCH /api/passkeys/[id] accepts 1–64 characters and
 // POST /api/webauthn/add truncates to 64.
 const MAX_NAME_LENGTH = 64;
 
@@ -128,7 +128,7 @@ const { user } = useUserSession();
 const { register } = useWebAuthn({ registerEndpoint: '/api/webauthn/add' });
 const toast = useToast();
 
-const { data: passkeys, status, refresh } = await useLazyApiFetch('/api/me/passkeys', {
+const { data: passkeys, status, refresh } = await useLazyApiFetch('/api/passkeys', {
   server: false,
   onResponseError: reportNonAuthError,
 });
@@ -180,7 +180,7 @@ async function saveRename(id: string) {
   if (saving.value || !name) return;
   saving.value = true;
   try {
-    await $api(`/api/me/passkeys/${encodeURIComponent(id)}`, {
+    await $api(`/api/passkeys/${encodeURIComponent(id)}`, {
       method: 'PATCH',
       body: { name },
     });
@@ -217,7 +217,7 @@ async function confirmRemove() {
   if (removing.value || !target) return;
   removing.value = true;
   try {
-    await $api(`/api/me/passkeys/${encodeURIComponent(target.id)}`, { method: 'DELETE' });
+    await $api(`/api/passkeys/${encodeURIComponent(target.id)}`, { method: 'DELETE' });
   } catch (err: any) {
     if (!isAuthStatus(err)) { // 401 handled by the global guard; 403 not ours to toast
       toastError(err);

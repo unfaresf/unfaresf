@@ -57,7 +57,7 @@ test("another user's passkey cannot be renamed or removed (403, unchanged)", asy
   await signUp(page, `e2e-owner-${Date.now()}`)
   const [victim] = credentialsOf('e2e-admin')
   expect(victim).toBeTruthy()
-  const url = `/api/me/passkeys/${encodeURIComponent(victim!.id)}`
+  const url = `/api/passkeys/${encodeURIComponent(victim!.id)}`
 
   const patch = await page.request.patch(url, { data: { name: 'Hijacked' } })
   expect(patch.status()).toBe(403)

@@ -1,6 +1,6 @@
 import z from 'zod';
-import { manageOwnPasskeys } from '../../../../shared/utils/abilities';
-import { deletePasskey, passkeyOwner } from '../../../utils/passkeys';
+import { manageOwnPasskeys } from '../../../shared/utils/abilities';
+import { deletePasskey, passkeyOwner } from '../../utils/passkeys';
 
 const paramsSchema = z.object({
   id: z.string().min(1).transform((id) => decodeURIComponent(id)),

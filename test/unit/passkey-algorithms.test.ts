@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { algorithmLabel } from '../../shared/utils/passkey-algorithms';
+import { algorithmLabel, passkeySummaryText } from '../../shared/utils/passkey-algorithms';
 
 describe('algorithmLabel', () => {
   it.each([
@@ -15,5 +15,16 @@ describe('algorithmLabel', () => {
     [0, 'Unknown (alg 0)'],
   ])('labels %s as %s', (alg, label) => {
     expect(algorithmLabel(alg)).toBe(label);
+  });
+});
+
+describe('passkeySummaryText', () => {
+  it.each([
+    [2, [-7, -8], '2 · ES256 (P-256), EdDSA (Ed25519)'],
+    [1, [-7], '1 · ES256 (P-256)'],
+    [1, [], '1'],
+    [0, [], '0'],
+  ])('shows %s passkeys with algs %j as %s', (count, algs, text) => {
+    expect(passkeySummaryText(count, algs)).toBe(text);
   });
 });

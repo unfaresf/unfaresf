@@ -106,7 +106,7 @@ import type { TableColumn } from '@nuxt/ui';
 import MastodonSettingsUpdate from '~/components/mastodon-settings-update.vue';
 import { reportNonAuthError } from '~/composable/apiErrorToast';
 import { isAwaitingData } from '~/composable/fetchStatus';
-import { algorithmLabel } from '../../shared/utils/passkey-algorithms';
+import { passkeySummaryText } from '../../shared/utils/passkey-algorithms';
 
 definePageMeta({
   middleware: ['admin'],
@@ -124,7 +124,7 @@ const userColumns: TableColumn<any>[] = [
 ];
 
 function passkeyCell(user: { passkeyCount: number; passkeyAlgs: number[] }) {
-  return `${user.passkeyCount} · ${user.passkeyAlgs.map(algorithmLabel).join(', ')}`.trim();
+  return passkeySummaryText(user.passkeyCount, user.passkeyAlgs);
 }
 
 useHead({

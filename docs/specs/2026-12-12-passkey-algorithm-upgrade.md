@@ -12,7 +12,7 @@
 | Stream | Goal | Depends on | Main files |
 |---|---|---|---|
 | **A. Platform upgrade** | Node ≥ 24.15.0 in the deploy; Nuxt 4.7; nuxt-auth-utils 0.6; SimpleWebAuthn 14. No change in passkey behaviour. | — | `nixpacks.toml`, `package.json`/lock, `nuxt.config.ts`, env vars, `server/api/webauthn/*` |
-| **B. Multiple passkeys + key-type tracking** | Users can add, name and remove passkeys on several devices. The app records each key's type. | A | DB schema/migration, `server/api/webauthn/*`, new `/api/me/passkeys`, new account page, admin users table |
+| **B. Multiple passkeys + key-type tracking** | Users can add, name and remove passkeys on several devices. The app records each key's type. | A | DB schema/migration, `server/api/webauthn/*`, new `/api/passkeys`, new account page, admin users table |
 | **C. Invite fix** | Invites are marked used after sign-up. | — | `server/api/webauthn/register.post.ts` (one statement) |
 | **D. Move passkeys off P-256** | Ask for ML-DSA first, prompt legacy users to upgrade, track until no legacy keys remain. | A, B, C | See §5 |
 
@@ -130,9 +130,9 @@ Source: [L1, L2].
   - Store and check challenges.
   - `onSuccess` inserts the credential with `alg`, `aaguid` and `created_at`.
 - [ ] Endpoints for the signed-in user's own passkeys:
-  - `GET /api/me/passkeys`
-  - `PATCH /api/me/passkeys/[id]` (rename)
-  - `DELETE /api/me/passkeys/[id]`, which returns **409 when it's the user's last passkey**
+  - `GET /api/passkeys`
+  - `PATCH /api/passkeys/[id]` (rename)
+  - `DELETE /api/passkeys/[id]`, which returns **409 when it's the user's last passkey**
 - [ ] New ability `manageOwnPasskeys` for any signed-in user, in `shared/utils/abilities.ts`.
 - [ ] `GET /api/users` (admin): add each user's passkey count and algorithms.
 

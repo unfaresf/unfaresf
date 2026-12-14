@@ -25,7 +25,7 @@ async function sessionUserName(page: Page): Promise<string | undefined> {
 // Confirms the open remove modal and waits for the DELETE it sends.
 async function confirmRemove(page: Page) {
   const deleted = page.waitForResponse(
-    (r) => r.request().method() === 'DELETE' && new URL(r.url()).pathname.startsWith('/api/me/passkeys/'),
+    (r) => r.request().method() === 'DELETE' && new URL(r.url()).pathname.startsWith('/api/passkeys/'),
   )
   await page.getByRole('dialog').getByRole('button', { name: 'Remove passkey' }).click()
   expect((await deleted).status()).toBe(204)
@@ -70,7 +70,7 @@ test('removing a passkey signs out the sessions that used it, except this one', 
     await waitForHydratedButton(x, /sign in/i)
     await x.getByRole('button', { name: /sign in/i }).click()
     await x.waitForURL(onAccount, { timeout: 30_000 })
-    const before = await x.request.get('/api/me/passkeys')
+    const before = await x.request.get('/api/passkeys')
     expect(before.status()).toBe(200)
     expect(((await before.json()) as ApiPasskey[]).find((p) => p.current)?.name).toBe('Laptop')
 
@@ -84,7 +84,7 @@ test('removing a passkey signs out the sessions that used it, except this one', 
     await expect(row('Laptop')).toHaveCount(0)
     await expect(row('Passkey')).toContainText('This device')
 
-    const revoked = await x.request.get('/api/me/passkeys')
+    const revoked = await x.request.get('/api/passkeys')
     expect(revoked.status()).toBe(401)
     expect(await sessionUserName(x)).toBeUndefined()
     expect((await contextX.cookies()).find((c) => c.name === 'unfare-session')).toBeUndefined()
@@ -103,7 +103,7 @@ test('removing a passkey signs out the sessions that used it, except this one', 
   await expect(dialog).toContainText("You'll stay signed in here, but next time you'll need another passkey to sign in on this device.")
   await confirmRemove(page)
 
-  const after = await page.request.get('/api/me/passkeys')
+  const after = await page.request.get('/api/passkeys')
   expect(after.status()).toBe(200)
   const list = (await after.json()) as ApiPasskey[]
   expect(list.map((p) => p.name)).toEqual(['Desk'])
